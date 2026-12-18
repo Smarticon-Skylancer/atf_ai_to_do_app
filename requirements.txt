@@ -1,0 +1,9 @@
+streamlit==1.68.0
+SQLAlchemy==2.0.41
+psycopg2-binary==2.9.10
+bcrypt==4.3.0
+python-dotenv==1.1.0
+Pillow==11.2.1
+captcha==0.7.1
+pytest==8.3.5
+playwright==1.52.0

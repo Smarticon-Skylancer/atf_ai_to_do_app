@@ -1,0 +1,21 @@
+# Best-effort only; this is not an official Streamlit wake or uptime feature.
+name: Best-effort app keepalive
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - run: python -m playwright install --with-deps chromium
+      - run: python scripts/keepalive.py
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
