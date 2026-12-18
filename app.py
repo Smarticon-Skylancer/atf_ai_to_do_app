@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import logging
+import re
 from urllib.parse import urlparse
 
 import streamlit as st
+from sqlalchemy.exc import OperationalError
 
 from core.config import COOKIE_NAME, SESSION_MAX_HOURS
 from core.cookie_state import (
@@ -29,9 +31,23 @@ st.set_page_config(
     layout="centered",
 )
 inject_css()
-init_db()
 
 logger = logging.getLogger("todo_app")
+
+
+def _redact_database_details(message: str) -> str:
+    """Remove connection URLs and password fields before logging DB errors."""
+    redacted = re.sub(
+        r"(?i)\b(?:postgres(?:ql)?|sqlite|mysql)://[^\s'\"<>]+",
+        "<database URL>",
+        message,
+    )
+    return re.sub(
+        r"(?i)\b(password|passwd)\s*=\s*[^\s,;]+",
+        r"\1=<redacted>",
+        redacted,
+    )
+
 
 def set_cookie(raw_token: str) -> None:
     """Queue the persistent session cookie for the next app run."""
@@ -71,6 +87,7 @@ def login_page() -> None:
 
 def main() -> None:
     """Restore authentication and render the route set for the current auth state."""
+    init_db()
     cookie_data = st.context.cookies
     if apply_pending_cookie_operation(
         st.session_state,
@@ -137,6 +154,14 @@ try:
     main()
 except (StopException, RerunException):
     raise
+except OperationalError as exc:
+    logger.error(
+        "Database unavailable during startup (%s): %s",
+        type(exc).__name__,
+        _redact_database_details(str(exc)),
+    )
+    st.error("The service is temporarily unavailable. Please try again in a moment.")
+    st.stop()
 except Exception as exc:
     logger.exception(
         "Unhandled application error",
